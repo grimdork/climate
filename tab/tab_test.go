@@ -164,3 +164,32 @@ func TestSplitColumnsTSVBlankLines(t *testing.T) {
 		t.Fatalf("expected 2 rows, got %d", len(rows))
 	}
 }
+
+func TestTabulateCSVSeparatorWidthNonASCII(t *testing.T) {
+	// "Größe" is 5 characters in 7 bytes, "Åsa Öberg" 9 characters in 11 bytes.
+	got, err := tab.TabulateCSV("Name,Größe,Ort\nÅsa Öberg,1,Malmö\nBob,2,Oslo\n")
+	if err != nil {
+		t.Fatalf("TabulateCSV failed: %v", err)
+	}
+	want := "Name       Größe  Ort\n" +
+		"---------  -----  -----\n" +
+		"Åsa Öberg  1      Malmö\n" +
+		"Bob        2      Oslo\n"
+	if got != want {
+		t.Fatalf("unexpected table:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+func TestTabulateCSVSeparatorWidthASCII(t *testing.T) {
+	got, err := tab.TabulateCSV("Name,Role,Status\nAlice,Admin,Active\n\"Eve, Jr\",Guest,Pending")
+	if err != nil {
+		t.Fatalf("TabulateCSV failed: %v", err)
+	}
+	want := "Name     Role   Status\n" +
+		"-------  -----  -------\n" +
+		"Alice    Admin  Active\n" +
+		"Eve, Jr  Guest  Pending\n"
+	if got != want {
+		t.Fatalf("unexpected table:\n%s\nwant:\n%s", got, want)
+	}
+}
