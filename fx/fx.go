@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 )
 
 // Options control rendering behaviour.
@@ -252,19 +253,22 @@ func RenderPlainWithOptions(opts Options, format string, args ...any) string {
 	return StripANSI(renderWithChars('{', '}', opts, format, args...))
 }
 
-// SprintWithDelims is like Sprint but uses the provided open/close single-character
-// delimiters instead of { and } (e.g. '<' and '>'). If open or close are not
-// single bytes the call falls back to Sprint.
+// SprintWithDelims is like Sprint but uses the provided open/close single-rune
+// delimiters instead of { and } (e.g. '<' and '>', or '«' and '»'). If open or close
+// are not single runes the call falls back to Sprint.
 func SprintWithDelims(open, close string, format string, args ...any) string {
 	return SprintWithDelimsOptions(Options{}, open, close, format, args...)
 }
 
 // SprintWithDelimsOptions is like SprintWithDelims but accepts caller-supplied Options.
 func SprintWithDelimsOptions(opts Options, open, close string, format string, args ...any) string {
-	if len(open) != 1 || len(close) != 1 {
+	openRune, openSize := utf8.DecodeRuneInString(open)
+	closeRune, closeSize := utf8.DecodeRuneInString(close)
+	if open == "" || close == "" || openSize != len(open) || closeSize != len(close) ||
+		(openRune == utf8.RuneError && openSize == 1) || (closeRune == utf8.RuneError && closeSize == 1) {
 		return RenderWithOptions(opts, format, args...)
 	}
-	out := renderWithChars(open[0], close[0], opts, format, args...)
+	out := renderWithChars(openRune, closeRune, opts, format, args...)
 	if !colourEnabled(opts) {
 		return StripANSI(out)
 	}
@@ -362,44 +366,57 @@ func getToken(name string) (TokenFunc, bool) {
 	return fn, ok
 }
 
-// renderWithChars is the underlying implementation that allows different delimiter bytes.
-func renderWithChars(open, close byte, opts Options, format string, args ...any) string {
+// renderWithChars is the underlying implementation that allows different delimiter runes.
+func renderWithChars(open, close rune, opts Options, format string, args ...any) string {
 	var b builderState
+	openStr := string(open)
+	closeStr := string(close)
 	argIndex := 0
 	for i := 0; i < len(format); {
-		ch := format[i]
-		if ch != open && ch != close {
-			b.writeByte(ch)
-			i++
+		r, size := utf8.DecodeRuneInString(format[i:])
+		if r != open && r != close {
+			b.writeString(format[i : i+size])
+			i += size
 			continue
 		}
-		if ch == open {
-			if i+1 < len(format) && format[i+1] == open {
-				b.writeByte(open)
-				i += 2
-				continue
-			}
-			if i+1 < len(format) && format[i+1] == close {
-				if argIndex < len(args) {
-					b.writeString(sprintValue(args[argIndex], opts))
-					argIndex++
-				} else {
-					b.writeByte(open)
-					b.writeByte(close)
+		if r == open {
+			if i+size < len(format) {
+				nextR, nextSize := utf8.DecodeRuneInString(format[i+size:])
+				if nextR == open {
+					b.writeString(openStr)
+					i += size + nextSize
+					continue
 				}
-				i += 2
+				if nextR == close {
+					if argIndex < len(args) {
+						b.writeString(sprintValue(args[argIndex], opts))
+						argIndex++
+					} else {
+						b.writeString(openStr)
+						b.writeString(closeStr)
+					}
+					i += size + nextSize
+					continue
+				}
+			}
+			j := i + size
+			var closeSize int
+			foundClose := false
+			for j < len(format) {
+				rj, sj := utf8.DecodeRuneInString(format[j:])
+				if rj == close {
+					closeSize = sj
+					foundClose = true
+					break
+				}
+				j += sj
+			}
+			if !foundClose {
+				b.writeString(openStr)
+				i += size
 				continue
 			}
-			j := i + 1
-			for j < len(format) && format[j] != close {
-				j++
-			}
-			if j >= len(format) {
-				b.writeByte(open)
-				i++
-				continue
-			}
-			raw := format[i+1 : j]
+			raw := format[i+size : j]
 			if len(raw) > 0 && raw[0] == ':' {
 				// Format spec — delegate to fmt.Sprintf with the next argument.
 				if argIndex < len(args) {
@@ -410,32 +427,35 @@ func renderWithChars(open, close byte, opts Options, format string, args ...any)
 					b.writeString(fmt.Sprintf("%"+spec, args[argIndex]))
 					argIndex++
 				} else {
-					b.writeByte(open)
+					b.writeString(openStr)
 					b.writeString(raw)
-					b.writeByte(close)
+					b.writeString(closeStr)
 				}
-				i = j + 1
+				i = j + closeSize
 				continue
 			}
 
 			tok := strings.ToLower(raw)
 			if writeToken(&b, tok, 0) {
-				i = j + 1
+				i = j + closeSize
 				continue
 			}
-			b.writeByte(open)
+			b.writeString(openStr)
 			b.writeString(raw)
-			b.writeByte(close)
-			i = j + 1
+			b.writeString(closeStr)
+			i = j + closeSize
 			continue
 		}
-		if i+1 < len(format) && format[i+1] == close {
-			b.writeByte(close)
-			i += 2
-			continue
+		if i+size < len(format) {
+			nextR, nextSize := utf8.DecodeRuneInString(format[i+size:])
+			if nextR == close {
+				b.writeString(closeStr)
+				i += size + nextSize
+				continue
+			}
 		}
-		b.writeByte(close)
-		i++
+		b.writeString(closeStr)
+		i += size
 	}
 	for j := argIndex; j < len(args); j++ {
 		if b.has && b.last != ' ' {

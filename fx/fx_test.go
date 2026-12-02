@@ -285,3 +285,15 @@ func TestFormatSpec(t *testing.T) {
 		})
 	}
 }
+
+func TestSprintWithUnicodeDelims(t *testing.T) {
+	got := fx.SprintWithDelims("«", "»", "Hello «», escaped ««x»» and {:02d}", "world", 7)
+	want := "Hello world, escaped «x» and {:02d} 7"
+	if got != want {
+		t.Fatalf("SprintWithDelims unicode = %q, want %q", got, want)
+	}
+	gotSpec := fx.SprintWithDelims("«", "»", "val=«:03d»", 7)
+	if gotSpec != "val=007" {
+		t.Fatalf("SprintWithDelims unicode spec = %q, want %q", gotSpec, "val=007")
+	}
+}
