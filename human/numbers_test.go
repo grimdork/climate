@@ -150,4 +150,10 @@ func TestFloatEdgeCases(t *testing.T) {
 	if got := Float(1e18, 0, true); got != "1 EB" {
 		t.Errorf("expected '1 EB', got %q", got)
 	}
+	if got := Float(-2048, 1, false); got != "-2 kiB" {
+		t.Errorf("expected '-2 kiB', got %q", got)
+	}
+	if got := Float(-1500, 1, true); got != "-1.5 kB" {
+		t.Errorf("expected '-1.5 kB', got %q", got)
+	}
 }

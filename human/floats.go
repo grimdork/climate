@@ -23,17 +23,24 @@ func Float(f float64, prec int, si bool) string {
 		unit = 1000.0
 	}
 
+	abs := math.Abs(f)
+
 	// Under the unit size, show the raw number with a B suffix and respect whole numbers
-	if f < unit {
-		if f == math.Floor(f) {
+	if abs < unit {
+		if f == math.Trunc(f) {
 			return fmt.Sprintf("%.0f B", f)
 		}
 		return fmt.Sprintf("%.*f B", prec, f)
 	}
 
-	exp := int(math.Log(f) / math.Log(unit))
-	if exp > 6 {
-		exp = 6
+	exp := 0
+	val := abs
+	for val >= unit && exp < 6 {
+		val /= unit
+		exp++
+	}
+	if f < 0 {
+		val = -val
 	}
 
 	prefixes := []string{"k", "M", "G", "T", "P", "E"}
@@ -43,10 +50,8 @@ func Float(f float64, prec int, si bool) string {
 		suffix = "iB"
 	}
 
-	val := f / math.Pow(unit, float64(exp))
-
 	// Match UInt behaviour: if value is whole, don't show decimals
-	if val == math.Floor(val) {
+	if val == math.Trunc(val) {
 		return fmt.Sprintf("%.0f %s%s", val, pre, suffix)
 	}
 

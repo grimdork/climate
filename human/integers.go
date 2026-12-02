@@ -18,10 +18,11 @@ func UInt(n uint64, si bool) string {
 		return fmt.Sprintf("%.0f B", num)
 	}
 
-	exp := int(math.Log(num) / math.Log(unit))
-	// Safety check for prefix range
-	if exp > 6 {
-		exp = 6
+	exp := 0
+	val := num
+	for val >= unit && exp < 6 {
+		val /= unit
+		exp++
 	}
 
 	prefixes := []string{"k", "M", "G", "T", "P", "E"}
@@ -31,9 +32,6 @@ func UInt(n uint64, si bool) string {
 	if !si {
 		suffix = "iB"
 	}
-
-	// Calculate value with one decimal place for better readability
-	val := num / math.Pow(unit, float64(exp))
 
 	// If it's a whole number, don't show .0
 	if val == math.Floor(val) {
