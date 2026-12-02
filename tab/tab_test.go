@@ -180,3 +180,22 @@ func TestTabulateCSVUnicode(t *testing.T) {
 		t.Fatalf("expected 4-dash separator for 'Café', got %q", lines[1])
 	}
 }
+
+func TestSplitColumnsLongLine(t *testing.T) {
+	longVal := strings.Repeat("x", 100*1024)
+	rows, err := tab.SplitColumns("key "+longVal, false)
+	if err != nil {
+		t.Fatalf("SplitColumns failed on >64KB line: %v", err)
+	}
+	if len(rows) != 1 || len(rows[0]) != 2 || len(rows[0][1]) != len(longVal) {
+		t.Fatalf("unexpected rows for long line")
+	}
+
+	tsvRows, err := tab.SplitColumnsTSV("key\t" + longVal)
+	if err != nil {
+		t.Fatalf("SplitColumnsTSV failed on >64KB line: %v", err)
+	}
+	if len(tsvRows) != 1 || len(tsvRows[0]) != 2 || len(tsvRows[0][1]) != len(longVal) {
+		t.Fatalf("unexpected TSV rows for long line")
+	}
+}

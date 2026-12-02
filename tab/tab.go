@@ -5,6 +5,7 @@ import (
 	"bufio"
 	"encoding/csv"
 	"fmt"
+	"io"
 	"strings"
 	"text/tabwriter"
 	"unicode/utf8"
@@ -74,13 +75,12 @@ func TabulateCSV(input string) (string, error) {
 // SplitColumns reads lines from the input string, splits them into columns based on whitespace, and returns the rows.
 // If twoColMode is true, it treats the first word as the first column and the rest of the line as the second column.
 func SplitColumns(input string, twoColMode bool) ([][]string, error) {
-	scanner := bufio.NewScanner(strings.NewReader(input))
 	var rows [][]string
 
-	for scanner.Scan() {
-		line := strings.TrimSpace(scanner.Text())
+	err := readLines(input, func(line string) {
+		line = strings.TrimSpace(line)
 		if line == "" {
-			continue
+			return
 		}
 
 		var fields []string
@@ -100,9 +100,29 @@ func SplitColumns(input string, twoColMode bool) ([][]string, error) {
 		if len(fields) > 0 {
 			rows = append(rows, fields)
 		}
-	}
+	})
 
-	return rows, scanner.Err()
+	return rows, err
+}
+
+func readLines(input string, fn func(string)) error {
+	r := bufio.NewReader(strings.NewReader(input))
+	for {
+		line, err := r.ReadString('\n')
+		eof := err == io.EOF
+		if err != nil && !eof {
+			return err
+		}
+		if eof && line == "" {
+			break
+		}
+		line = strings.TrimRight(line, "\r\n")
+		fn(line)
+		if eof {
+			break
+		}
+	}
+	return nil
 }
 
 func formatRows(rows [][]string) (string, error) {
@@ -119,19 +139,16 @@ func formatRows(rows [][]string) (string, error) {
 
 // SplitColumnsTSV reads TSV input and preserves empty cells. Returns rows as [][]string.
 func SplitColumnsTSV(input string) ([][]string, error) {
-	scanner := bufio.NewScanner(strings.NewReader(input))
 	var rows [][]string
 
-	for scanner.Scan() {
-		line := scanner.Text()
+	err := readLines(input, func(line string) {
 		if line == "" {
-			continue
+			return
 		}
 		fields := strings.Split(line, "\t")
 		rows = append(rows, fields)
-	}
-
-	if err := scanner.Err(); err != nil {
+	})
+	if err != nil {
 		return nil, err
 	}
 	return rows, nil
