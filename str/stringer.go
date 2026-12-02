@@ -6,10 +6,10 @@ import (
 	"sync"
 )
 
-// Stringer extends strings.Builder with varargs-based write methods.
+// Stringer wraps strings.Builder with thread-safe varargs-based write methods.
 type Stringer struct {
-	mu sync.RWMutex
-	strings.Builder
+	mu         sync.RWMutex
+	b          strings.Builder
 	sliceComma bool
 	mapComma   bool
 	comma      byte
@@ -31,7 +31,63 @@ func NewStringer() *Stringer {
 func (s *Stringer) String() string {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return s.Builder.String()
+	return s.b.String()
+}
+
+// Len returns the number of accumulated bytes. Thread-safe.
+func (s *Stringer) Len() int {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.b.Len()
+}
+
+// Cap returns the capacity of the builder's underlying byte slice. Thread-safe.
+func (s *Stringer) Cap() int {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.b.Cap()
+}
+
+// Reset resets the builder to be empty. Thread-safe.
+func (s *Stringer) Reset() {
+	s.mu.Lock()
+	s.b.Reset()
+	s.mu.Unlock()
+}
+
+// Grow grows the builder's capacity, if necessary, to guarantee space for another n bytes. Thread-safe.
+func (s *Stringer) Grow(n int) {
+	s.mu.Lock()
+	s.b.Grow(n)
+	s.mu.Unlock()
+}
+
+// Write appends the contents of p to the builder's buffer. Thread-safe.
+func (s *Stringer) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.Write(p)
+}
+
+// WriteByte appends the byte c to the builder's buffer. Thread-safe.
+func (s *Stringer) WriteByte(c byte) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.WriteByte(c)
+}
+
+// WriteRune appends the UTF-8 encoding of Unicode code point r to the builder's buffer. Thread-safe.
+func (s *Stringer) WriteRune(r rune) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.WriteRune(r)
+}
+
+// WriteString appends the contents of str to the builder's buffer. Thread-safe.
+func (s *Stringer) WriteString(str string) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.WriteString(str)
 }
 
 // SetSliceComma enables adding a comma between elements in supplied slices.
@@ -75,7 +131,7 @@ func (s *Stringer) WriteStrings(v ...string) (int, error) {
 	var size, c int
 
 	for _, x := range v {
-		c, err = s.WriteString(x)
+		c, err = s.b.WriteString(x)
 		if err != nil {
 			return size, err
 		}
@@ -111,44 +167,44 @@ func (s *Stringer) writeX(x any) (int, error) {
 	switch v := x.(type) {
 	case bool:
 		if v {
-			return s.WriteString("true")
+			return s.b.WriteString("true")
 		}
-		return s.WriteString("false")
+		return s.b.WriteString("false")
 
 	case string:
-		return s.WriteString(v)
+		return s.b.WriteString(v)
 
 	case int:
-		return s.WriteString(strconv.FormatInt(int64(v), 10))
+		return s.b.WriteString(strconv.FormatInt(int64(v), 10))
 	case int8:
-		return s.WriteString(strconv.FormatInt(int64(v), 10))
+		return s.b.WriteString(strconv.FormatInt(int64(v), 10))
 	case int16:
-		return s.WriteString(strconv.FormatInt(int64(v), 10))
+		return s.b.WriteString(strconv.FormatInt(int64(v), 10))
 	case int32:
-		return s.WriteString(strconv.FormatInt(int64(v), 10))
+		return s.b.WriteString(strconv.FormatInt(int64(v), 10))
 	case int64:
-		return s.WriteString(strconv.FormatInt(v, 10))
+		return s.b.WriteString(strconv.FormatInt(v, 10))
 
 	case uint:
-		return s.WriteString(strconv.FormatUint(uint64(v), 10))
+		return s.b.WriteString(strconv.FormatUint(uint64(v), 10))
 	case uint8:
-		return s.WriteString(strconv.FormatUint(uint64(v), 10))
+		return s.b.WriteString(strconv.FormatUint(uint64(v), 10))
 	case uint16:
-		return s.WriteString(strconv.FormatUint(uint64(v), 10))
+		return s.b.WriteString(strconv.FormatUint(uint64(v), 10))
 	case uint32:
-		return s.WriteString(strconv.FormatUint(uint64(v), 10))
+		return s.b.WriteString(strconv.FormatUint(uint64(v), 10))
 	case uint64:
-		return s.WriteString(strconv.FormatUint(v, 10))
+		return s.b.WriteString(strconv.FormatUint(v, 10))
 	case uintptr:
-		return s.WriteString(strconv.FormatUint(uint64(v), 10))
+		return s.b.WriteString(strconv.FormatUint(uint64(v), 10))
 
 	case float32:
-		return s.WriteString(strconv.FormatFloat(float64(v), 'f', -1, 32))
+		return s.b.WriteString(strconv.FormatFloat(float64(v), 'f', -1, 32))
 	case float64:
-		return s.WriteString(strconv.FormatFloat(v, 'f', -1, 64))
+		return s.b.WriteString(strconv.FormatFloat(v, 'f', -1, 64))
 
 	case []byte:
-		return s.WriteString(string(v))
+		return s.b.WriteString(string(v))
 	case []bool:
 		return s.writeSlice(len(v), func(i int) any { return v[i] })
 	case []string:
@@ -206,7 +262,7 @@ func (s *Stringer) writeSlice(length int, get func(int) any) (int, error) {
 		}
 		size += c
 		if s.sliceComma && i < length-1 {
-			err = s.WriteByte(s.comma)
+			err = s.b.WriteByte(s.comma)
 			if err != nil {
 				return size, err
 			}
@@ -238,7 +294,7 @@ func (s *Stringer) writeMap(length int, entries []mapEntry) (int, error) {
 		}
 		size += c
 
-		err = s.WriteByte(s.equals)
+		err = s.b.WriteByte(s.equals)
 		if err != nil {
 			return size, err
 		}
@@ -251,7 +307,7 @@ func (s *Stringer) writeMap(length int, entries []mapEntry) (int, error) {
 		size += c
 
 		if s.mapComma && i < length-1 {
-			err = s.WriteByte(s.comma)
+			err = s.b.WriteByte(s.comma)
 			if err != nil {
 				return size, err
 			}

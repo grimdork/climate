@@ -1,6 +1,7 @@
 package str
 
 import (
+	"sync"
 	"testing"
 )
 
@@ -186,5 +187,26 @@ func TestNormaliseNumeric(t *testing.T) {
 		if got != tc.want {
 			t.Errorf("NormaliseNumeric(%q) = %q, want %q", tc.input, got, tc.want)
 		}
+	}
+}
+
+func TestStringerConcurrent(t *testing.T) {
+	s := NewStringer()
+	var wg sync.WaitGroup
+	for i := 0; i < 16; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, _ = s.WriteString("a")
+			_ = s.WriteByte('b')
+			_, _ = s.WriteRune('c')
+			_, _ = s.Write([]byte("d"))
+			_ = s.Len()
+			_ = s.String()
+		}()
+	}
+	wg.Wait()
+	if s.Len() != 16*4 {
+		t.Fatalf("expected len %d, got %d", 16*4, s.Len())
 	}
 }
