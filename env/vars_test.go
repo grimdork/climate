@@ -111,3 +111,14 @@ func TestGetFloat(t *testing.T) {
 	}
 	os.Unsetenv("TEST_ENV_FLOAT")
 }
+
+func TestTrimSpaceBeforeQuotes(t *testing.T) {
+	t.Setenv("TEST_ENV_QUOTED_BOOL", ` "true" `)
+	if !GetBool("TEST_ENV_QUOTED_BOOL", false) {
+		t.Fatal("expected true for whitespace-padded quoted bool")
+	}
+	t.Setenv("TEST_ENV_QUOTED_INT", ` '42' `)
+	if got := GetInt("TEST_ENV_QUOTED_INT", 0); got != 42 {
+		t.Fatalf("expected 42, got %d", got)
+	}
+}
