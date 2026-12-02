@@ -203,7 +203,7 @@ func (s *Section) SetString(key string, value string) error {
 	return nil
 }
 
-// GetAll returns all fields for a key, or nil if the key does not exist.
+// GetAll returns a copy of all fields for a key, or nil if the key does not exist.
 func (s *Section) GetAll(key string) []*Field {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -211,7 +211,9 @@ func (s *Section) GetAll(key string) []*Field {
 	if !ok {
 		return nil
 	}
-	return v
+	out := make([]*Field, len(v))
+	copy(out, v)
+	return out
 }
 
 // boolValue from common strings.

@@ -459,7 +459,9 @@ func (ini *INI) GetMatch(s, k string) []*Field {
 		if !ok {
 			return nil
 		}
-		return v
+		out := make([]*Field, len(v))
+		copy(out, v)
+		return out
 	}
 	sec, ok := ini.Sections[s]
 	if !ok {
