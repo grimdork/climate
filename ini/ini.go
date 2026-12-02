@@ -478,41 +478,44 @@ func Load(filename string) (*INI, error) {
 
 	ini, _ := New()
 	r := bufio.NewReader(f)
+	firstLine := true
+	var currentSec *Section
 	for {
 		l, err := r.ReadString('\n')
-		if err != nil && l == "" {
-			if err == io.EOF {
-				break
-			}
+		eof := err == io.EOF
+		if err != nil && !eof {
 			return ini, err
 		}
+		if eof && l == "" {
+			break
+		}
 
-		// Trim trailing newline characters safely.
-		l = strings.TrimRight(l, "\r\n")
-		if l == "" {
-			if err == io.EOF {
-				break
+		if firstLine {
+			l = strings.TrimPrefix(l, "\ufeff")
+			firstLine = false
+		}
+
+		l = strings.TrimSpace(l)
+		if l != "" && !strings.HasPrefix(l, ";") && !strings.HasPrefix(l, "#") {
+			if strings.HasPrefix(l, "[") && strings.HasSuffix(l, "]") {
+				name := strings.ToLower(strings.TrimSpace(l[1 : len(l)-1]))
+				currentSec = ini.AddSection(name)
+			} else if strings.Contains(l, "=") {
+				a := splitProp(l)
+				if currentSec != nil {
+					k := strings.ToLower(a[0])
+					if v, ok := str.BoolFromString(a[1]); ok {
+						_ = currentSec.AddBool(k, v)
+					} else {
+						_ = currentSec.AddString(k, a[1])
+					}
+				} else {
+					_ = ini.Add("", a[0], a[1])
+				}
 			}
-			continue
 		}
 
-		if strings.HasPrefix(l, ";") || strings.HasPrefix(l, "#") {
-			continue
-		}
-
-		if strings.HasPrefix(l, "[") && strings.HasSuffix(l, "]") {
-			name := strings.ToLower(l[1 : len(l)-1])
-			s := ini.AddSection(name)
-			s.parse(r)
-			continue
-		}
-
-		// Handle top-level properties (key=value) if present.
-		a := splitProp(l)
-		// key is non-empty for valid input so the error is unused
-		_ = ini.Add("", a[0], a[1])
-
-		if err == io.EOF {
+		if eof {
 			break
 		}
 	}

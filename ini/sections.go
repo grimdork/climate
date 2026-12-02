@@ -1,7 +1,6 @@
 package ini
 
 import (
-	"bufio"
 	"strings"
 	"sync"
 
@@ -14,53 +13,6 @@ type Section struct {
 	Fields map[string][]*Field
 	// Order fields were loaded or added in.
 	Order []string
-}
-
-// parse section properties until a new section or end of file.
-func (s *Section) parse(r *bufio.Reader) {
-	for {
-		next, err := r.Peek(2)
-		if err != nil || len(next) == 0 {
-			return
-		}
-
-		// Blank line — skip
-		if next[0] == '\n' || next[0] == '\r' {
-			r.ReadString('\n')
-			continue
-		}
-
-		// New section — done
-		if next[0] == '[' || (len(next) > 1 && next[1] == '[') {
-			return
-		}
-
-		p, err := r.ReadString('\n')
-		if err != nil {
-			return
-		}
-
-		// Skip comments
-		if strings.HasPrefix(p, "#") || strings.HasPrefix(p, ";") {
-			continue
-		}
-
-		a := strings.SplitN(p, "=", 2)
-		if len(a) != 2 {
-			continue
-		}
-
-		a[0] = strings.TrimSpace(a[0])
-		a[1] = strings.TrimSpace(a[1])
-		a[0] = strings.ToLower(a[0])
-		if _, ok := str.BoolFromString(a[1]); ok {
-			_ = s.AddBool(a[0], boolValue(a[1]))
-			continue
-		}
-
-		// Try ints and floats next.
-		_ = s.AddString(a[0], a[1])
-	}
 }
 
 // GetBool returns the first field as a bool, or the alternative.

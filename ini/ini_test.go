@@ -450,3 +450,33 @@ func TestSectionAddSetErrorOnEmptyKey(t *testing.T) {
 		t.Fatal("expected error for empty key in SetFloat")
 	}
 }
+
+func TestLoadSectionNoTrailingNewlineAndBracketsInKey(t *testing.T) {
+	d := t.TempDir()
+	fn := filepath.Join(d, "sec.ini")
+	content := "\ufeff  ; indented comment\r\n  [main]\r\n\ta[0] = alpha\r\n\tlast = omega"
+	if err := os.WriteFile(fn, []byte(content), 0644); err != nil {
+		t.Fatalf("WriteFile failed: %v", err)
+	}
+
+	cfg, err := Load(fn)
+	if err != nil {
+		t.Fatalf("Load failed: %v", err)
+	}
+	if got := cfg.GetString("main", "a[0]"); got != "alpha" {
+		t.Fatalf("expected a[0]=alpha, got %q", got)
+	}
+	if got := cfg.GetString("main", "last"); got != "omega" {
+		t.Fatalf("expected last=omega, got %q", got)
+	}
+}
+
+func TestUnmarshalBOM(t *testing.T) {
+	cfg, err := Unmarshal("\ufeff[sec]\r\nkey = val")
+	if err != nil {
+		t.Fatalf("Unmarshal failed: %v", err)
+	}
+	if got := cfg.GetString("sec", "key"); got != "val" {
+		t.Fatalf("expected val, got %q", got)
+	}
+}

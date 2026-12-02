@@ -74,6 +74,7 @@ func NormaliseNumeric(raw string) string {
 // ExpectedTypes declared on the receiver. This is handy when you want to declare
 // types before parsing (e.g. hex integers or locale-specific decimals).
 func (ini *INI) Parse(s string) error {
+	s = strings.TrimPrefix(s, "\ufeff")
 	if s == "" {
 		return errors.New("empty input")
 	}
