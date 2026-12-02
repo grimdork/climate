@@ -45,3 +45,19 @@ func TestChoiceValidationErrorUsesWrapping(t *testing.T) {
 		_ = errors.Unwrap(err)
 	}
 }
+
+func TestUnicodeShortOption(t *testing.T) {
+	p := New("testprog", "")
+	if err := p.SetOption(GroupDefault, "ü", "umlaut", "Unicode short flag", false, false, VarBool, nil); err != nil {
+		t.Fatalf("SetOption failed for single Unicode rune: %v", err)
+	}
+	if err := p.SetOption(GroupDefault, "", "ä", "Single rune long", false, false, VarBool, nil); !errors.Is(err, ErrShortLong) {
+		t.Fatalf("expected ErrShortLong for single Unicode rune long option, got %v", err)
+	}
+	if err := p.Parse([]string{"-ü"}); err != nil {
+		t.Fatalf("Parse failed: %v", err)
+	}
+	if !p.GetBool("ü") {
+		t.Fatal("expected -ü to be true")
+	}
+}

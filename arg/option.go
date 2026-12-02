@@ -3,6 +3,7 @@ package arg
 import (
 	"fmt"
 	"os"
+	"unicode/utf8"
 )
 
 // Option definition.
@@ -110,11 +111,11 @@ func (opt *Options) SetFlag(group, short, long, help string) error {
 
 // SetOption sets an option with parameters, or a flag.
 func (opt *Options) SetOption(group, short, long, help string, defaultvalue any, required bool, t uint8, choices []any) error {
-	if len(short) > 1 {
+	if utf8.RuneCountInString(short) > 1 {
 		return fmt.Errorf("-%s: %w", short, ErrLongShort)
 	}
 
-	if len(long) == 1 {
+	if utf8.RuneCountInString(long) == 1 {
 		return fmt.Errorf("--%s: %w", long, ErrShortLong)
 	}
 

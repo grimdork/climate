@@ -5,6 +5,7 @@ import (
 	"os"
 	"strings"
 	"text/tabwriter"
+	"unicode/utf8"
 )
 
 // SetDefaultHelp sets the default help option, optionally with a short "-h" flag.
@@ -116,7 +117,7 @@ func (opt *Options) PrintHelp() {
 								end = len(parts)
 							}
 							line := strings.Join(parts[i:end], ",")
-							if len(line) > 80 {
+							if utf8.RuneCountInString(line) > 80 {
 								ok = false
 								break
 							}

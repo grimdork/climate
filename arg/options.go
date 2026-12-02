@@ -1,5 +1,7 @@
 package arg
 
+import "unicode/utf8"
+
 // Options base definition.
 type Options struct {
 	short      map[string]*Option
@@ -89,7 +91,7 @@ func (opt *Options) RemoveGroup(name string) {
 func (opt *Options) GetOption(name string) *Option {
 	var o *Option
 	var ok bool
-	if len(name) > 1 {
+	if utf8.RuneCountInString(name) > 1 {
 		o, ok = opt.long[name]
 	} else {
 		o, ok = opt.short[name]
