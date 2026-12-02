@@ -3,6 +3,7 @@
 package prompter
 
 import (
+	"io"
 	"os"
 )
 
@@ -13,12 +14,17 @@ func readPassword() ([]byte, error) {
 	tmp := make([]byte, 4096)
 	for {
 		n, err := os.Stdin.Read(tmp[:])
-		if err != nil {
-			return nil, err
+		if n > 0 {
+			buf = append(buf, tmp[:n]...)
+			if tmp[n-1] == '\n' {
+				break
+			}
 		}
-		buf = append(buf, tmp[:n]...)
-		if n > 0 && tmp[n-1] == '\n' {
-			break
+		if err != nil {
+			if err == io.EOF && len(buf) > 0 {
+				break
+			}
+			return nil, err
 		}
 	}
 	if len(buf) > 0 && buf[len(buf)-1] == '\n' {

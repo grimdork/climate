@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 )
 
 // readPasswordFunc is the function signature for reading a secret from the terminal.
@@ -63,10 +64,7 @@ func NewWithReader(q []Question, input io.Reader, output io.Writer, readPass rea
 	if readPass == nil {
 		r := pr.reader
 		pr.readPass = func() ([]byte, error) {
-			line, err := r.ReadString('\n')
-			if len(line) > 0 && line[len(line)-1] == '\n' {
-				line = line[:len(line)-1]
-			}
+			line, err := readLine(r)
 			return []byte(line), err
 		}
 	} else {
@@ -108,20 +106,16 @@ func (pr *Prompter) Ask() error {
 		if secret {
 			sec, err := pr.readPass()
 			fmt.Fprintln(pr.output)
-			if err != nil {
+			if err != nil && (err != io.EOF || len(sec) == 0) {
 				return err
 			}
 
 			t = string(sec)
 		} else {
-			t, err = pr.reader.ReadString('\n')
+			t, err = readLine(pr.reader)
 			if err != nil {
 				return err
 			}
-		}
-
-		if len(t) > 0 && !secret {
-			t = t[:len(t)-1]
 		}
 
 		if t != "" {
@@ -132,4 +126,14 @@ func (pr *Prompter) Ask() error {
 	}
 
 	return nil
+}
+
+func readLine(r *bufio.Reader) (string, error) {
+	line, err := r.ReadString('\n')
+	if err != nil && (err != io.EOF || line == "") {
+		return "", err
+	}
+	line = strings.TrimSuffix(line, "\n")
+	line = strings.TrimSuffix(line, "\r")
+	return line, nil
 }

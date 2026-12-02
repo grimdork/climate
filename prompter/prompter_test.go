@@ -99,3 +99,25 @@ func TestPromptOutput(t *testing.T) {
 		t.Fatalf("expected prompt in output, got '%s'", output.String())
 	}
 }
+
+func TestAskCRLFAndNoTrailingNewline(t *testing.T) {
+	input := strings.NewReader("Alice\r\nsecret\r\nBob")
+	pr := NewWithReader([]Question{
+		{Question: "User"},
+		{Question: "Pass", Secret: true},
+		{Question: "Alias"},
+	}, input, nil, nil)
+
+	if err := pr.Ask(); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if pr.Answers[0] != "Alice" {
+		t.Fatalf("expected 'Alice', got %q", pr.Answers[0])
+	}
+	if pr.Answers[1] != "secret" {
+		t.Fatalf("expected 'secret', got %q", pr.Answers[1])
+	}
+	if pr.Answers[2] != "Bob" {
+		t.Fatalf("expected 'Bob', got %q", pr.Answers[2])
+	}
+}
