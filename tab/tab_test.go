@@ -1,6 +1,7 @@
 package tab_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/grimdork/climate/tab"
@@ -162,5 +163,20 @@ func TestSplitColumnsTSVBlankLines(t *testing.T) {
 	}
 	if len(rows) != 2 {
 		t.Fatalf("expected 2 rows, got %d", len(rows))
+	}
+}
+
+func TestTabulateCSVUnicode(t *testing.T) {
+	out, err := tab.TabulateCSV("Item,Price\nCafé,€10")
+	if err != nil {
+		t.Fatalf("TabulateCSV failed: %v", err)
+	}
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	if len(lines) != 3 {
+		t.Fatalf("expected 3 lines, got %d: %q", len(lines), out)
+	}
+	// "Café" is 4 runes (5 bytes); separator for col 0 should be "----" (4 dashes), not 5.
+	if !strings.HasPrefix(lines[1], "----  ") {
+		t.Fatalf("expected 4-dash separator for 'Café', got %q", lines[1])
 	}
 }

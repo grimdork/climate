@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"text/tabwriter"
+	"unicode/utf8"
 )
 
 // Tabulate takes the input string, splits it into lines and columns, and returns it in a tabulated string.
@@ -44,8 +45,8 @@ func TabulateCSV(input string) (string, error) {
 	widths := make([]int, maxCols)
 	for _, row := range rows {
 		for i, cell := range row {
-			if len(cell) > widths[i] {
-				widths[i] = len(cell)
+			if w := utf8.RuneCountInString(cell); w > widths[i] {
+				widths[i] = w
 			}
 		}
 	}
