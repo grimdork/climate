@@ -121,3 +121,26 @@ func TestEndOfOptionsMarker(t *testing.T) {
 		t.Fatalf("expected Args ['-x'], got %v", p.Args)
 	}
 }
+
+func TestSliceNamedOptions(t *testing.T) {
+	p := New("testprog", "")
+	_ = p.SetOption(GroupDefault, "t", "tag", "Tags", nil, false, VarStringSlice, nil)
+	_ = p.SetOption(GroupDefault, "n", "num", "Numbers", nil, false, VarIntSlice, nil)
+	_ = p.SetOption(GroupDefault, "f", "flt", "Floats", nil, false, VarFloatSlice, nil)
+
+	if err := p.Parse([]string{"--tag", "a", "-t=b", "--num=1", "-n", "2", "--flt", "1.5", "-f=2.5"}); err != nil {
+		t.Fatalf("Parse failed: %v", err)
+	}
+	tags := p.GetStringSlice("tag")
+	if len(tags) != 2 || tags[0] != "a" || tags[1] != "b" {
+		t.Fatalf("expected [a b], got %v", tags)
+	}
+	nums := p.GetOption("num").Value.([]int)
+	if len(nums) != 2 || nums[0] != 1 || nums[1] != 2 {
+		t.Fatalf("expected [1 2], got %v", nums)
+	}
+	flts := p.GetOption("flt").Value.([]float64)
+	if len(flts) != 2 || flts[0] != 1.5 || flts[1] != 2.5 {
+		t.Fatalf("expected [1.5 2.5], got %v", flts)
+	}
+}

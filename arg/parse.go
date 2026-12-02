@@ -148,80 +148,18 @@ func (opt *Options) parseArgs(args []string) error {
 					// It's a standalone boolean option, so just set it to true. Phew!
 					o.Value = true
 
-				case VarString:
+				case VarString, VarStringSlice, VarInt, VarIntSlice, VarFloat, VarFloatSlice:
 					if a[1] != "" {
-						o.Value = a[1]
-						if !hasChoice(o.Value.(string), o.Choices) {
-							return fmt.Errorf("%s=%v: %w", arg, o.Value, ErrIllegalChoice)
+						if err := setOptionValue(o, a[1], arg+"="+a[1]); err != nil {
+							return err
 						}
 						continue
 					}
 
 					if len(args) > i+1 && !consumed[i+1] {
-						o.Value = args[i+1]
-						if !hasChoice(o.Value.(string), o.Choices) {
-							return fmt.Errorf("%s=%v: %w", arg, o.Value, ErrIllegalChoice)
+						if err := setOptionValue(o, args[i+1], "--"+o.LongName+"="+args[i+1]); err != nil {
+							return err
 						}
-						consumed[i+1] = true
-						continue
-					}
-
-					return fmt.Errorf("--%s: %w", o.LongName, ErrMissingParam)
-
-				case VarInt:
-					if a[1] != "" {
-						v, err := strconv.Atoi(a[1])
-						if err != nil {
-							return fmt.Errorf("%s=%v: %w", arg, a[1], err)
-						}
-						if !hasChoice(v, o.Choices) {
-							return fmt.Errorf("%s=%v: %w", arg, a[1], ErrIllegalChoice)
-						}
-
-						o.Value = v
-						continue
-					}
-
-					if len(args) > i+1 && !consumed[i+1] {
-						v, err := strconv.Atoi(args[i+1])
-						if err != nil {
-							return fmt.Errorf("--%s=%v: %w", o.LongName, args[i+1], err)
-						}
-						if !hasChoice(v, o.Choices) {
-							return fmt.Errorf("--%s=%v: %w", o.LongName, args[i+1], ErrIllegalChoice)
-						}
-
-						o.Value = v
-						consumed[i+1] = true
-						continue
-					}
-
-					return fmt.Errorf("--%s: %w", o.LongName, ErrMissingParam)
-
-				case VarFloat:
-					if a[1] != "" {
-						v, err := strconv.ParseFloat(a[1], 64)
-						if err != nil {
-							return fmt.Errorf("%s=%v: %w", arg, a[1], err)
-						}
-						if !hasChoice(v, o.Choices) {
-							return fmt.Errorf("%s=%v: %w", arg, a[1], ErrIllegalChoice)
-						}
-
-						o.Value = v
-						continue
-					}
-
-					if len(args) > i+1 && !consumed[i+1] {
-						v, err := strconv.ParseFloat(args[i+1], 64)
-						if err != nil {
-							return fmt.Errorf("--%s=%v: %w", o.LongName, args[i+1], err)
-						}
-						if !hasChoice(v, o.Choices) {
-							return fmt.Errorf("--%s=%v: %w", o.LongName, args[i+1], ErrIllegalChoice)
-						}
-
-						o.Value = v
 						consumed[i+1] = true
 						continue
 					}
@@ -276,80 +214,18 @@ func (opt *Options) parseArgs(args []string) error {
 
 						o.Value = true
 
-					case VarString:
+					case VarString, VarStringSlice, VarInt, VarIntSlice, VarFloat, VarFloatSlice:
 						if isLast && hasEq && a[1] != "" {
-							if !hasChoice(a[1], o.Choices) {
-								return fmt.Errorf("%s=%v: %w", arg, a[1], ErrIllegalChoice)
+							if err := setOptionValue(o, a[1], arg+"="+a[1]); err != nil {
+								return err
 							}
-							o.Value = a[1]
 							continue
 						}
 
 						if isLast && len(args) > i+1 && !consumed[i+1] {
-							if !hasChoice(args[i+1], o.Choices) {
-								return fmt.Errorf("%s=%v: %w", arg, args[i+1], ErrIllegalChoice)
+							if err := setOptionValue(o, args[i+1], fmt.Sprintf("-%c=%v", c, args[i+1])); err != nil {
+								return err
 							}
-							o.Value = args[i+1]
-							consumed[i+1] = true
-							continue
-						}
-
-						return fmt.Errorf("-%c: %w", c, ErrMissingParam)
-
-					case VarInt:
-						if isLast && hasEq && a[1] != "" {
-							v, err := strconv.Atoi(a[1])
-							if err != nil {
-								return fmt.Errorf("%s=%v: %w", arg, a[1], err)
-							}
-							if !hasChoice(v, o.Choices) {
-								return fmt.Errorf("%s=%v: %w", arg, a[1], ErrIllegalChoice)
-							}
-
-							o.Value = v
-							continue
-						}
-
-						if isLast && len(args) > i+1 && !consumed[i+1] {
-							v, err := strconv.Atoi(args[i+1])
-							if err != nil {
-								return fmt.Errorf("-%c=%v: %w", c, args[i+1], err)
-							}
-							if !hasChoice(v, o.Choices) {
-								return fmt.Errorf("-%c=%v: %w", c, args[i+1], ErrIllegalChoice)
-							}
-
-							o.Value = v
-							consumed[i+1] = true
-							continue
-						}
-
-						return fmt.Errorf("-%c: %w", c, ErrMissingParam)
-
-					case VarFloat:
-						if isLast && hasEq && a[1] != "" {
-							v, err := strconv.ParseFloat(a[1], 64)
-							if err != nil {
-								return fmt.Errorf("%s=%v: %w", arg, a[1], err)
-							}
-							if !hasChoice(v, o.Choices) {
-								return fmt.Errorf("%s=%v: %w", arg, a[1], ErrIllegalChoice)
-							}
-
-							o.Value = v
-							continue
-						}
-
-						if isLast && len(args) > i+1 && !consumed[i+1] {
-							v, err := strconv.ParseFloat(args[i+1], 64)
-							if err != nil {
-								return fmt.Errorf("-%c=%v: %w", c, args[i+1], err)
-							}
-							if !hasChoice(v, o.Choices) {
-								return fmt.Errorf("-%c=%v: %w", c, args[i+1], ErrIllegalChoice)
-							}
-
-							o.Value = v
 							consumed[i+1] = true
 							continue
 						}
@@ -459,6 +335,69 @@ func (opt *Options) parseArgs(args []string) error {
 		}
 	}
 
+	return nil
+}
+
+func setOptionValue(o *Option, raw, label string) error {
+	switch o.Type {
+	case VarString:
+		if !hasChoice(raw, o.Choices) {
+			return fmt.Errorf("%s: %w", label, ErrIllegalChoice)
+		}
+		o.Value = raw
+	case VarStringSlice:
+		if !hasChoice(raw, o.Choices) {
+			return fmt.Errorf("%s: %w", label, ErrIllegalChoice)
+		}
+		if o.Value == nil {
+			o.Value = []string{}
+		}
+		o.Value = append(o.Value.([]string), raw)
+	case VarInt:
+		v, err := strconv.Atoi(raw)
+		if err != nil {
+			return fmt.Errorf("%s: %w", label, err)
+		}
+		if !hasChoice(v, o.Choices) {
+			return fmt.Errorf("%s: %w", label, ErrIllegalChoice)
+		}
+		o.Value = v
+	case VarIntSlice:
+		v, err := strconv.Atoi(raw)
+		if err != nil {
+			return fmt.Errorf("%s: %w", label, err)
+		}
+		if !hasChoice(v, o.Choices) {
+			return fmt.Errorf("%s: %w", label, ErrIllegalChoice)
+		}
+		if o.Value == nil {
+			o.Value = []int{}
+		}
+		o.Value = append(o.Value.([]int), v)
+	case VarFloat:
+		v, err := strconv.ParseFloat(raw, 64)
+		if err != nil {
+			return fmt.Errorf("%s: %w", label, err)
+		}
+		if !hasChoice(v, o.Choices) {
+			return fmt.Errorf("%s: %w", label, ErrIllegalChoice)
+		}
+		o.Value = v
+	case VarFloatSlice:
+		v, err := strconv.ParseFloat(raw, 64)
+		if err != nil {
+			return fmt.Errorf("%s: %w", label, err)
+		}
+		if !hasChoice(v, o.Choices) {
+			return fmt.Errorf("%s: %w", label, ErrIllegalChoice)
+		}
+		if o.Value == nil {
+			o.Value = []float64{}
+		}
+		o.Value = append(o.Value.([]float64), v)
+	default:
+		return ErrUnknownType
+	}
 	return nil
 }
 
