@@ -83,8 +83,9 @@ func (opt *Options) ParseAndRun(args []string) {
 func (opt *Options) parseArgs(args []string) error {
 	unknown := []string{}
 	pos := opt.positional
+	consumed := make([]bool, len(args))
 	for i, arg := range args {
-		if arg == "" {
+		if arg == "" || consumed[i] {
 			continue
 		}
 
@@ -130,12 +131,12 @@ func (opt *Options) parseArgs(args []string) error {
 						return fmt.Errorf("%s=%v: %w", arg, a[1], ErrIllegalValue)
 					}
 
-					if len(args) > i+1 {
+					if len(args) > i+1 && !consumed[i+1] {
 						t, v = isTruthy(args[i+1])
 						// We have the form "--option value"
 						if t {
 							o.Value = v
-							args[i+1] = ""
+							consumed[i+1] = true
 							continue
 						}
 					}
@@ -152,12 +153,12 @@ func (opt *Options) parseArgs(args []string) error {
 						continue
 					}
 
-					if len(args) > i+1 {
+					if len(args) > i+1 && !consumed[i+1] {
 						o.Value = args[i+1]
 						if !hasChoice(o.Value.(string), o.Choices) {
 							return fmt.Errorf("%s=%v: %w", arg, o.Value, ErrIllegalChoice)
 						}
-						args[i+1] = ""
+						consumed[i+1] = true
 						continue
 					}
 
@@ -177,7 +178,7 @@ func (opt *Options) parseArgs(args []string) error {
 						continue
 					}
 
-					if len(args) > i+1 {
+					if len(args) > i+1 && !consumed[i+1] {
 						v, err := strconv.Atoi(args[i+1])
 						if err != nil {
 							return fmt.Errorf("--%s=%v: %w", o.LongName, args[i+1], err)
@@ -187,7 +188,7 @@ func (opt *Options) parseArgs(args []string) error {
 						}
 
 						o.Value = v
-						args[i+1] = ""
+						consumed[i+1] = true
 						continue
 					}
 
@@ -207,7 +208,7 @@ func (opt *Options) parseArgs(args []string) error {
 						continue
 					}
 
-					if len(args) > i+1 {
+					if len(args) > i+1 && !consumed[i+1] {
 						v, err := strconv.ParseFloat(args[i+1], 64)
 						if err != nil {
 							return fmt.Errorf("--%s=%v: %w", o.LongName, args[i+1], err)
@@ -217,7 +218,7 @@ func (opt *Options) parseArgs(args []string) error {
 						}
 
 						o.Value = v
-						args[i+1] = ""
+						consumed[i+1] = true
 						continue
 					}
 
@@ -236,19 +237,22 @@ func (opt *Options) parseArgs(args []string) error {
 		// Short options
 		//
 
-		if arg[0] == '-' {
+		if arg[0] == '-' && len(arg) > 1 {
 			s := arg[1:]
 			a := splitOption(s)
-			if a[1] != "" {
+			hasEq := strings.Contains(s, "=")
+			if hasEq {
 				s = a[0]
 			}
 
-			for _, c := range s {
+			runes := []rune(s)
+			for idx, c := range runes {
+				isLast := idx == len(runes)-1
 				o, ok := opt.short[string(c)]
 				if ok {
 					switch o.Type {
 					case VarBool:
-						if a[0] == string(c) && a[1] != "" {
+						if isLast && hasEq && a[1] != "" {
 							t, v := isTruthy(a[1])
 							if !t {
 								return fmt.Errorf("%s=%v: %w", arg, a[1], ErrIllegalValue)
@@ -257,11 +261,11 @@ func (opt *Options) parseArgs(args []string) error {
 							continue
 						}
 
-						if len(args) > i+1 {
+						if isLast && len(args) > i+1 && !consumed[i+1] {
 							t, v := isTruthy(args[i+1])
 							if t {
 								o.Value = v
-								args[i+1] = ""
+								consumed[i+1] = true
 								continue
 							}
 						}
@@ -269,7 +273,7 @@ func (opt *Options) parseArgs(args []string) error {
 						o.Value = true
 
 					case VarString:
-						if a[0] == string(c) && a[1] != "" {
+						if isLast && hasEq && a[1] != "" {
 							if !hasChoice(a[1], o.Choices) {
 								return fmt.Errorf("%s=%v: %w", arg, a[1], ErrIllegalChoice)
 							}
@@ -277,19 +281,19 @@ func (opt *Options) parseArgs(args []string) error {
 							continue
 						}
 
-						if len(args) > i+1 {
+						if isLast && len(args) > i+1 && !consumed[i+1] {
 							if !hasChoice(args[i+1], o.Choices) {
 								return fmt.Errorf("%s=%v: %w", arg, args[i+1], ErrIllegalChoice)
 							}
 							o.Value = args[i+1]
-							args[i+1] = ""
+							consumed[i+1] = true
 							continue
 						}
 
 						return fmt.Errorf("-%c: %w", c, ErrMissingParam)
 
 					case VarInt:
-						if a[0] == string(c) && a[1] != "" {
+						if isLast && hasEq && a[1] != "" {
 							v, err := strconv.Atoi(a[1])
 							if err != nil {
 								return fmt.Errorf("%s=%v: %w", arg, a[1], err)
@@ -302,7 +306,7 @@ func (opt *Options) parseArgs(args []string) error {
 							continue
 						}
 
-						if len(args) > i+1 {
+						if isLast && len(args) > i+1 && !consumed[i+1] {
 							v, err := strconv.Atoi(args[i+1])
 							if err != nil {
 								return fmt.Errorf("-%c=%v: %w", c, args[i+1], err)
@@ -312,14 +316,14 @@ func (opt *Options) parseArgs(args []string) error {
 							}
 
 							o.Value = v
-							args[i+1] = ""
+							consumed[i+1] = true
 							continue
 						}
 
 						return fmt.Errorf("-%c: %w", c, ErrMissingParam)
 
 					case VarFloat:
-						if a[0] == string(c) && a[1] != "" {
+						if isLast && hasEq && a[1] != "" {
 							v, err := strconv.ParseFloat(a[1], 64)
 							if err != nil {
 								return fmt.Errorf("%s=%v: %w", arg, a[1], err)
@@ -332,7 +336,7 @@ func (opt *Options) parseArgs(args []string) error {
 							continue
 						}
 
-						if len(args) > i+1 {
+						if isLast && len(args) > i+1 && !consumed[i+1] {
 							v, err := strconv.ParseFloat(args[i+1], 64)
 							if err != nil {
 								return fmt.Errorf("-%c=%v: %w", c, args[i+1], err)
@@ -342,7 +346,7 @@ func (opt *Options) parseArgs(args []string) error {
 							}
 
 							o.Value = v
-							args[i+1] = ""
+							consumed[i+1] = true
 							continue
 						}
 

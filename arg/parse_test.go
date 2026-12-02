@@ -61,3 +61,30 @@ func TestUnicodeShortOption(t *testing.T) {
 		t.Fatal("expected -ü to be true")
 	}
 }
+
+func TestBareDashCombinedShortEqAndNoMutation(t *testing.T) {
+	p := New("testprog", "")
+	_ = p.SetFlag(GroupDefault, "v", "verbose", "Verbose")
+	_ = p.SetOption(GroupDefault, "o", "out", "Output", "", false, VarString, nil)
+	_ = p.SetPositional("INPUT", "Input file", "", false, VarString)
+
+	orig := []string{"-vo=file.txt", "-"}
+	snapshot := append([]string(nil), orig...)
+	if err := p.Parse(orig); err != nil {
+		t.Fatalf("Parse failed: %v", err)
+	}
+	if !p.GetBool("v") {
+		t.Fatal("expected -v to be true")
+	}
+	if got := p.GetString("o"); got != "file.txt" {
+		t.Fatalf("expected -o=file.txt, got %q", got)
+	}
+	if got := p.GetPosString("INPUT"); got != "-" {
+		t.Fatalf("expected positional '-', got %q", got)
+	}
+	for i := range orig {
+		if orig[i] != snapshot[i] {
+			t.Fatalf("Parse mutated args[%d]: %q -> %q", i, snapshot[i], orig[i])
+		}
+	}
+}
