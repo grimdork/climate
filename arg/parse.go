@@ -80,33 +80,41 @@ func (opt *Options) parseArgs(args []string) error {
 	unknown := []string{}
 	pos := opt.positional
 	consumed := make([]bool, len(args))
+	stopOptions := false
 	for i, arg := range args {
 		if arg == "" || consumed[i] {
 			continue
 		}
 
-		cmd := opt.commands[arg]
-		if cmd != nil {
-			fn := cmd.Func
-			if fn == nil {
-				return fmt.Errorf("%s: %w", arg, ErrMissingFunc)
-			}
-
-			cmd.Options.Args = args[i+1:]
-			opt.CommandRun = cmd.Name
-			return fn(cmd.Options)
+		if !stopOptions && arg == "--" {
+			stopOptions = true
+			continue
 		}
 
-		if len(arg) < 2 && len(pos) == 0 {
-			unknown = append(unknown, arg)
-			continue
+		if !stopOptions {
+			cmd := opt.commands[arg]
+			if cmd != nil {
+				fn := cmd.Func
+				if fn == nil {
+					return fmt.Errorf("%s: %w", arg, ErrMissingFunc)
+				}
+
+				cmd.Options.Args = args[i+1:]
+				opt.CommandRun = cmd.Name
+				return fn(cmd.Options)
+			}
+
+			if len(arg) < 2 && len(pos) == 0 {
+				unknown = append(unknown, arg)
+				continue
+			}
 		}
 
 		//
 		// Long options
 		//
 
-		if len(arg) > 1 && arg[0] == '-' && arg[1] == '-' {
+		if !stopOptions && len(arg) > 1 && arg[0] == '-' && arg[1] == '-' {
 			arg = arg[2:]
 			if arg == "" {
 				return ErrEmptyLong
@@ -233,7 +241,7 @@ func (opt *Options) parseArgs(args []string) error {
 		// Short options
 		//
 
-		if arg[0] == '-' && len(arg) > 1 {
+		if !stopOptions && arg[0] == '-' && len(arg) > 1 {
 			s := arg[1:]
 			a := splitOption(s)
 			hasEq := strings.Contains(s, "=")

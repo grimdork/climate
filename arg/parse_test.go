@@ -102,3 +102,22 @@ func TestRequiredEmptyArgsAndDefault(t *testing.T) {
 		t.Fatalf("expected nil when required option has default, got %v", err)
 	}
 }
+
+func TestEndOfOptionsMarker(t *testing.T) {
+	p := New("testprog", "")
+	_ = p.SetFlag(GroupDefault, "v", "verbose", "Verbose")
+	_ = p.SetPositional("FILE", "File", "", false, VarString)
+
+	if err := p.Parse([]string{"-v", "--", "--not-an-option", "-x"}); err != nil {
+		t.Fatalf("Parse failed: %v", err)
+	}
+	if !p.GetBool("v") {
+		t.Fatal("expected -v to be true")
+	}
+	if got := p.GetPosString("FILE"); got != "--not-an-option" {
+		t.Fatalf("expected '--not-an-option', got %q", got)
+	}
+	if len(p.Args) != 1 || p.Args[0] != "-x" {
+		t.Fatalf("expected Args ['-x'], got %v", p.Args)
+	}
+}
