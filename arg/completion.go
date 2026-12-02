@@ -1,6 +1,8 @@
 package arg
 
 import (
+	"sort"
+	"strings"
 	"text/template"
 
 	"github.com/grimdork/climate/str"
@@ -8,8 +10,10 @@ import (
 
 // CompList is a list of commands with their options.
 type CompList struct {
-	// AppName fot references.
+	// AppName for references.
 	AppName string
+	// SafeAppName is AppName sanitized for use in shell identifiers.
+	SafeAppName string
 	// Options for the main program.
 	Options []CompOpt
 	// Commands and their options.
@@ -18,8 +22,10 @@ type CompList struct {
 
 // CompCmd is a completion for a tool command.
 type CompCmd struct {
-	// Name op the command.
+	// Name of the command.
 	Name string
+	// SafeName is Name sanitized for use in shell identifiers.
+	SafeName string
 	// Options list.
 	Options []CompOpt
 }
@@ -40,7 +46,10 @@ func (opt *Options) Completions() (string, error) {
 		return "", err
 	}
 
-	cl := &CompList{AppName: opt.appname}
+	cl := &CompList{
+		AppName:     opt.appname,
+		SafeAppName: sanitizeShellIdent(opt.appname),
+	}
 	for _, o := range opt.short {
 		cl.Options = append(cl.Options, CompOpt{Name: "-" + o.ShortName})
 	}
@@ -48,9 +57,15 @@ func (opt *Options) Completions() (string, error) {
 	for _, o := range opt.long {
 		cl.Options = append(cl.Options, CompOpt{Name: "--" + o.LongName})
 	}
+	sort.Slice(cl.Options, func(i, j int) bool {
+		return cl.Options[i].Name < cl.Options[j].Name
+	})
 
 	for _, c := range opt.commands {
-		cmd := CompCmd{Name: c.Name}
+		cmd := CompCmd{
+			Name:     c.Name,
+			SafeName: sanitizeShellIdent(c.Name),
+		}
 		if c.Options != nil {
 			for _, o := range c.Options.short {
 				cmd.Options = append(cmd.Options, CompOpt{Name: "-" + o.ShortName})
@@ -59,9 +74,15 @@ func (opt *Options) Completions() (string, error) {
 			for _, o := range c.Options.long {
 				cmd.Options = append(cmd.Options, CompOpt{Name: "--" + o.LongName})
 			}
+			sort.Slice(cmd.Options, func(i, j int) bool {
+				return cmd.Options[i].Name < cmd.Options[j].Name
+			})
 		}
 		cl.Commands = append(cl.Commands, cmd)
 	}
+	sort.Slice(cl.Commands, func(i, j int) bool {
+		return cl.Commands[i].Name < cl.Commands[j].Name
+	})
 
 	err = tpl.Execute(buf, cl)
 	if err != nil {
@@ -71,10 +92,30 @@ func (opt *Options) Completions() (string, error) {
 	return buf.String(), nil
 }
 
+func sanitizeShellIdent(s string) string {
+	if s == "" {
+		return "_"
+	}
+	var b strings.Builder
+	for i, r := range s {
+		isAlpha := (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || r == '_'
+		isDigit := r >= '0' && r <= '9'
+		if i == 0 && isDigit {
+			b.WriteByte('_')
+		}
+		if isAlpha || isDigit {
+			b.WriteRune(r)
+		} else {
+			b.WriteByte('_')
+		}
+	}
+	return b.String()
+}
+
 const script = `#!/usr/bin/env bash
 options="## range .Options @@## .Name @@ ##end@@"
 tools="## range .Commands@@ ## .Name @@ ##end@@"
-##range .Commands@@## .Name @@_opt="##range .Options@@## .Name @@ ##end@@"
+##range .Commands@@## .SafeName @@_opt="##range .Options@@## .Name @@ ##end@@"
 ##end@@
 
 hasword() {
@@ -96,7 +137,7 @@ complete_files() {
 	COMPREPLY+=( $( compgen -f -- "$cur" ) $( compgen -d -- "$cur" ) )
 }
 
-_## .AppName @@() {
+_## .SafeAppName @@() {
 	COMPREPLY=()
 	local cur prev
 	_get_comp_words_by_ref cur prev
@@ -119,12 +160,12 @@ _## .AppName @@() {
 	if [[ ${cur} == -* ]]; then
 		case ${prev} in
 ##range .Commands@@			"## .Name @@")
-				COMPREPLY=( $(compgen -W "${## .Name @@_opt}" -- $cur) )
+				COMPREPLY=( $(compgen -W "${## .SafeName @@_opt}" -- $cur) )
 				return 0
 				;;
 ##end@@			*)
-##range .Commands@@				if [ $(hasword ${prev} ${## .Name @@_opt}) == "1" ]; then
-					COMPREPLY=( $(compgen -W "${## .Name @@_opt}" -- $cur) )
+##range .Commands@@				if [ $(hasword ${prev} ${## .SafeName @@_opt}) == "1" ]; then
+					COMPREPLY=( $(compgen -W "${## .SafeName @@_opt}" -- $cur) )
 					return 0
 				fi
 ##end@@
@@ -150,5 +191,5 @@ _## .AppName @@() {
 	return 0
 }
 
-complete -F _## .AppName @@ ## .AppName @@
+complete -F _## .SafeAppName @@ ## .AppName @@
 `
