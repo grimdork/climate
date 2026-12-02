@@ -88,3 +88,17 @@ func TestBareDashCombinedShortEqAndNoMutation(t *testing.T) {
 		}
 	}
 }
+
+func TestRequiredEmptyArgsAndDefault(t *testing.T) {
+	p := New("testprog", "")
+	_ = p.SetOption(GroupDefault, "r", "req", "Required opt", nil, true, VarString, nil)
+	if err := p.Parse(nil); !errors.Is(err, ErrMissingRequired) {
+		t.Fatalf("expected ErrMissingRequired on empty args, got %v", err)
+	}
+
+	p2 := New("testprog", "")
+	_ = p2.SetOption(GroupDefault, "d", "def", "Required with default", "fallback", true, VarString, nil)
+	if err := p2.Parse(nil); err != nil {
+		t.Fatalf("expected nil when required option has default, got %v", err)
+	}
+}

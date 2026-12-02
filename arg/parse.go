@@ -47,10 +47,6 @@ func (opt *Options) ShowOptions() {
 // - Long options start with a double dash ("--").
 // - Long options are followed by either whitespace or an equal sign ("--foo bar" or "--foo=bar").
 func (opt *Options) Parse(args []string) error {
-	if len(args) == 0 {
-		return nil
-	}
-
 	return opt.parseArgs(args)
 }
 
@@ -438,19 +434,19 @@ func (opt *Options) parseArgs(args []string) error {
 
 	opt.Args = unknown
 	for _, o := range opt.short {
-		if o.Required && o.Value == nil {
+		if o.Required && o.Value == nil && o.Default == nil {
 			return fmt.Errorf("-%s: %w", o.ShortName, ErrMissingRequired)
 		}
 	}
 
 	for _, o := range opt.long {
-		if o.Required && o.Value == nil {
+		if o.Required && o.Value == nil && o.Default == nil {
 			return fmt.Errorf("--%s: %w", o.LongName, ErrMissingRequired)
 		}
 	}
 
 	for _, o := range opt.positional {
-		if o.Required && o.Value == nil {
+		if o.Required && o.Value == nil && o.Default == nil {
 			return fmt.Errorf("%s: %w", o.Placeholder, ErrMissingRequired)
 		}
 	}
