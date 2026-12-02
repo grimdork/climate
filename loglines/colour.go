@@ -13,5 +13,5 @@ func CMsg(f string, v ...any) {
 	b := str.NewStringer()
 	b.WriteStrings(NowString(), ": ")
 	msg := fmt.Sprintf(f, v...)
-	fx.Println("{grey}" + b.String() + "{@} {cyan}" + msg + "{@}")
+	fx.Println("{grey}{}{@} {cyan}{}{@}", b.String(), msg)
 }
