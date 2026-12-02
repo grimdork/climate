@@ -571,7 +571,10 @@ func (ini *INI) Save(filename string, tabbed bool) error {
 		}
 		sec.mu.RUnlock()
 	}
-	return os.WriteFile(filename, []byte(b.String()), filePerm)
+	if err := os.WriteFile(filename, []byte(b.String()), filePerm); err != nil {
+		return err
+	}
+	return os.Chmod(filename, filePerm)
 }
 
 // AddSection adds a named section to the INI or returns an existing one.

@@ -480,3 +480,26 @@ func TestUnmarshalBOM(t *testing.T) {
 		t.Fatalf("expected val, got %q", got)
 	}
 }
+
+func TestSaveEnforcesFilePermOnExistingFile(t *testing.T) {
+	d := t.TempDir()
+	fn := filepath.Join(d, "existing.ini")
+	if err := os.WriteFile(fn, []byte("a=1\n"), 0644); err != nil {
+		t.Fatalf("WriteFile failed: %v", err)
+	}
+
+	cfg, _ := New()
+	cfg.SetSecure(true)
+	_ = cfg.Set("", "a", "2")
+	if err := cfg.Save(fn, false); err != nil {
+		t.Fatalf("Save failed: %v", err)
+	}
+
+	st, err := os.Stat(fn)
+	if err != nil {
+		t.Fatalf("Stat failed: %v", err)
+	}
+	if st.Mode().Perm() != 0600 {
+		t.Fatalf("expected 0600 permissions, got %o", st.Mode().Perm())
+	}
+}
