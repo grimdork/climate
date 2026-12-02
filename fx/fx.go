@@ -798,14 +798,18 @@ func StripANSI(s string) string {
 
 // pad2 returns a zero-padded 2-digit representation of n.
 func pad2(n int) string {
-	if n < 10 {
-		return "0" + strconv.Itoa(n)
-	}
-	return strconv.Itoa(n)
+	return padN(n, 2)
 }
 
 // padN returns n as a zero-padded decimal string with width digits.
 func padN(n int, width int) string {
+	if n < 0 {
+		s := strconv.Itoa(-n)
+		if len(s)+1 >= width {
+			return "-" + s
+		}
+		return "-" + strings.Repeat("0", width-1-len(s)) + s
+	}
 	s := strconv.Itoa(n)
 	if len(s) >= width {
 		return s
