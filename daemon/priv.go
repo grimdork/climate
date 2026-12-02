@@ -32,7 +32,7 @@ func DegradeToUser(uname string) error {
 			return err
 		}
 
-		err = syscall.Setreuid(-1, uid)
+		err = syscall.Setuid(uid)
 		if err != nil {
 			return err
 		}
